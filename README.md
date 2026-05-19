@@ -40,33 +40,29 @@
 
 ## 🚀 快速开始
 
-### 1. 安装 Interception 驱动
+### 1. 下载
+
+从 GitHub Releases 下载最新版本：
+
+📦 **[下载 GamepadMapper v1.0.1](https://github.com/Aaliceanna/gamepadmapper/releases/tag/%3Cversion%3Ev1.0.1)**
+
+解压到任意目录即可使用，无需安装 .NET 运行时。
+
+### 2. 安装 Interception 驱动
 
 ```bash
-# 以管理员身份运行命令提示符
-install-interception.exe /install
+# 以管理员身份运行命令提示符，进入解压目录
+ install-interception.exe /install
 
 # 重启电脑使驱动生效
 shutdown /r /t 0
 ```
 
-> ⚠️ **必须重启电脑**，驱动才能加载。
-
-### 2. 构建项目
-
-```bash
-git clone https://github.com/Aaliceanna/gamepadmapper.git
-cd GamepadMapper
-dotnet build GamepadMapper.sln -c Release
-```
+> ⚠️ **必须重启电脑**，驱动才能加载。这是一次性操作，以后不需要再装。
 
 ### 3. 运行
 
-```bash
-# 必须以管理员身份运行
-cd src\GamepadMapper.UI\bin\x64\Release\net8.0-windows
-GamepadMapper.UI.exe
-```
+右键 **以管理员身份运行** `GamepadMapper.UI.exe`
 
 ### 4. 使用
 
@@ -74,7 +70,18 @@ GamepadMapper.UI.exe
 2. 点击 **「+ 加载默认配置」** 加载预设映射方案
 3. 在右侧面板的 **「按键映射」** 标签页自定义每个按键的映射目标
 4. 在 **「摇杆设置」** 标签页调节右摇杆灵敏度、死区和曲线
-5. 点击 **「▶ 启动映射」** 开始使用
+5. 在 **「组合映射」** 标签页按下手柄按键添加 2 键组合
+6. 点击 **「▶ 启动映射」** 开始使用
+
+---
+
+## 🛠️ 开发者构建
+
+```bash
+git clone https://github.com/Aaliceanna/gamepadmapper.git
+cd gamepadmapper
+dotnet build GamepadMapper.sln -c Release
+```
 
 ---
 
@@ -173,6 +180,39 @@ GamepadMapper/
 2. **首次使用需安装 Interception 驱动并重启** — 这是一次性操作
 3. **仅供学习和个人使用** — 请勿在不允许的场景中使用
 4. **杀毒软件可能误报** — Interception 内核驱动可能被部分杀软标记，属于正常现象
+
+---
+
+## ❓ 常见问题
+
+### 找不到 `install-interception.exe`？
+
+该文件包含在 Interception 驱动包中，可从以下地址下载：
+
+📦 **[Interception 官方驱动下载](https://github.com/oblitum/Interception/releases)**
+
+下载后解压，在 `command line installer` 文件夹中找到 `install-interception.exe`，以管理员身份运行：
+
+```bash
+install-interception.exe /install
+# 然后重启电脑
+```
+
+### 找不到 `interception.dll`？
+
+同样在 Interception 驱动包中，位于 `library` 文件夹：
+
+📦 **[Interception 官方驱动下载](https://github.com/oblitum/Interception/releases)**
+
+下载解压后，将 `library/x64/interception.dll` 复制到 GamepadMapper.UI.exe 同目录即可。
+
+### 担心安全性，想隐藏手柄设备？
+
+可以安装 HidHide 驱动，隐藏手柄设备使其对其他软件不可见：
+
+📦 **[HidHide 下载](https://github.com/nefarius/HidHide/releases)**
+
+安装后重启电脑，GamepadMapper 启动时会自动检测并启用 HidHide。HidHide 是可选的，不安装也不影响主体功能。
 
 ---
 
