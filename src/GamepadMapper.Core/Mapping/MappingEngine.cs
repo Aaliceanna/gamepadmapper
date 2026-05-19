@@ -23,6 +23,15 @@ public sealed class MappingEngine : IDisposable
     // 按键状态跟踪（避免重复发送 down/up）
     private readonly HashSet<ControllerButton> _prevPressed = new();
 
+    // 组合键状态跟踪
+    private readonly HashSet<ComboMapping> _prevCombosActive = new();
+
+    // 组合键延迟窗口：防止同时按两键时先触发单键
+    private readonly Dictionary<ControllerButton, DateTime> _pendingSingle = new();
+    private readonly HashSet<ControllerButton> _prevConsumed = new();
+    private HashSet<ControllerButton>? _comboButtonsCache;
+    private const int ComboGraceMs = 50; // 延迟窗口（毫秒）
+
     // 左摇杆 WASD 模拟状态
     private bool _wDown, _aDown, _sDown, _dDown;
 
@@ -49,6 +58,7 @@ public sealed class MappingEngine : IDisposable
     public void UpdateProfile(MappingProfile profile)
     {
         _profile = profile;
+        _comboButtonsCache = null; // 重建组合键缓存
         // 清理当前按键状态，避免卡键
         ReleaseAllKeys();
     }
@@ -87,7 +97,8 @@ public sealed class MappingEngine : IDisposable
 
                 if (state.IsConnected)
                 {
-                    ProcessButtons(state);
+                    var consumed = ProcessCombos(state);
+                    ProcessButtons(state, consumed);
                     ProcessAxes(state);
                     ProcessLeftStickWASD(state);
                 }
@@ -107,39 +118,175 @@ public sealed class MappingEngine : IDisposable
 
     // ─────────────────── 按键处理 ────────────────────────────────
 
-    private void ProcessButtons(ControllerState state)
-    {
-        foreach (var mapping in _profile.ButtonMappings)
-        {
-            bool isDown = state.IsPressed(mapping.Button);
-            bool wasDown = _prevPressed.Contains(mapping.Button);
+    // ─────────────────── 组合键处理（优先于单键） ─────────────────
 
-            switch (mapping.Activator)
+    private HashSet<ControllerButton> ProcessCombos(ControllerState state)
+    {
+        var consumed = new HashSet<ControllerButton>();
+
+        foreach (var combo in _profile.ComboMappings)
+        {
+            bool allDown = state.IsPressed(combo.Button1)
+                        && state.IsPressed(combo.Button2);
+            bool wasActive = _prevCombosActive.Contains(combo);
+
+            switch (combo.Activator)
             {
                 case ActivatorType.SinglePress:
-                    // 仅在按下边沿触发（wasDown=false → isDown=true）
-                    if (isDown && !wasDown)
-                        ExecuteMapping(mapping, true);
-                    else if (!isDown && wasDown)
-                        ExecuteMapping(mapping, false);
+                    if (allDown && !wasActive)
+                        ExecuteComboMapping(combo, true);
+                    else if (!allDown && wasActive)
+                        ExecuteComboMapping(combo, false);
                     break;
 
                 case ActivatorType.Hold:
-                    if (isDown != wasDown)
-                        ExecuteMapping(mapping, isDown);
+                    if (allDown != wasActive)
+                        ExecuteComboMapping(combo, allDown);
                     break;
 
                 case ActivatorType.Toggle:
-                    if (isDown && !wasDown)
+                    if (allDown && !wasActive)
                     {
-                        mapping.ToggleState = !mapping.ToggleState;
-                        ExecuteMapping(mapping, mapping.ToggleState);
+                        combo.ToggleState = !combo.ToggleState;
+                        ExecuteComboMapping(combo, combo.ToggleState);
                     }
                     break;
             }
 
+            if (allDown)
+            {
+                _prevCombosActive.Add(combo);
+                consumed.Add(combo.Button1);
+                consumed.Add(combo.Button2);
+            }
+            else
+            {
+                _prevCombosActive.Remove(combo);
+            }
+        }
+
+        return consumed;
+    }
+
+    private void ExecuteComboMapping(ComboMapping m, bool down)
+    {
+        switch (m.TargetType)
+        {
+            case MappingTargetType.Keyboard:
+                _output.SendKey(m.KeyTarget, down);
+                break;
+            case MappingTargetType.MouseButton:
+                _output.SendMouseButton(m.MouseTarget, down);
+                break;
+        }
+    }
+
+    // ─────────────────── 单键处理（带组合键延迟窗口） ──────────────
+
+    /// <summary>获取所有参与组合映射的按键</summary>
+    private HashSet<ControllerButton> GetComboButtons()
+    {
+        if (_comboButtonsCache == null)
+        {
+            _comboButtonsCache = new HashSet<ControllerButton>();
+            foreach (var c in _profile.ComboMappings)
+            {
+                _comboButtonsCache.Add(c.Button1);
+                _comboButtonsCache.Add(c.Button2);
+            }
+        }
+        return _comboButtonsCache;
+    }
+
+    private void ProcessButtons(ControllerState state, HashSet<ControllerButton> consumed)
+    {
+        var comboButtons = GetComboButtons();
+
+        foreach (var mapping in _profile.ButtonMappings)
+        {
+            bool isDown = state.IsPressed(mapping.Button);
+            bool wasDown = _prevPressed.Contains(mapping.Button);
+            bool wasConsumed = _prevConsumed.Contains(mapping.Button);
+            bool isConsumed = consumed.Contains(mapping.Button);
+            bool isComboKey = comboButtons.Contains(mapping.Button);
+
+            // ── 被组合键消费 → 抑制单键，清除挂起 ──
+            if (isConsumed)
+            {
+                _pendingSingle.Remove(mapping.Button);
+                // 如果之前单键已经 down 了，先释放
+                if (wasDown && !wasConsumed)
+                    ExecuteMapping(mapping, false);
+                // 标记为"已消费的按下"，不触发单键
+                _prevPressed.Add(mapping.Button);
+                continue;
+            }
+
+            // ── 从消费状态恢复 → 不要重新触发单键 ──
+            if (wasConsumed && isDown)
+            {
+                // 静默保持 prevPressed，不触发边沿
+                _prevPressed.Add(mapping.Button);
+                continue;
+            }
+
+            // ── 组合键参与者：延迟触发 ──
+            if (isComboKey && isDown && !wasDown)
+            {
+                // 新按下，进入延迟等待
+                _pendingSingle.TryAdd(mapping.Button, DateTime.Now);
+                _prevPressed.Add(mapping.Button);
+                continue;
+            }
+
+            // 检查挂起的延迟是否到期
+            if (isComboKey && isDown && _pendingSingle.ContainsKey(mapping.Button))
+            {
+                var elapsed = (DateTime.Now - _pendingSingle[mapping.Button]).TotalMilliseconds;
+                if (elapsed < ComboGraceMs)
+                {
+                    // 还在等待窗口内，不触发
+                    continue;
+                }
+                // 延迟到期，触发单键
+                _pendingSingle.Remove(mapping.Button);
+                FireButtonDown(mapping);
+                continue;
+            }
+
+            // ── 普通按键处理（非组合参与者 或 已过延迟窗口） ──
+            if (isDown && !wasDown)
+            {
+                FireButtonDown(mapping);
+            }
+            else if (!isDown && wasDown)
+            {
+                _pendingSingle.Remove(mapping.Button);
+                ExecuteMapping(mapping, false);
+            }
+
             if (isDown) _prevPressed.Add(mapping.Button);
             else        _prevPressed.Remove(mapping.Button);
+        }
+
+        // 更新上一帧的消费状态
+        _prevConsumed.Clear();
+        foreach (var b in consumed) _prevConsumed.Add(b);
+    }
+
+    /// <summary>触发按键按下（处理不同激活方式）</summary>
+    private void FireButtonDown(ButtonMapping mapping)
+    {
+        switch (mapping.Activator)
+        {
+            case ActivatorType.SinglePress:
+            case ActivatorType.Hold:
+                ExecuteMapping(mapping, true);
+                break;
+            case ActivatorType.Toggle:
+                mapping.ToggleState = !mapping.ToggleState;
+                ExecuteMapping(mapping, mapping.ToggleState);
+                break;
         }
     }
 

@@ -69,6 +69,35 @@ public sealed class AxisMapping
     public double Exponent { get; set; } = 2.0;
 }
 
+// ── 组合键映射规则（2 键同按） ───────────────────────────────────
+public sealed class ComboMapping
+{
+    // 组合键（恰好 2 个按键同时按下才触发）
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public Input.ControllerButton Button1 { get; set; }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public Input.ControllerButton Button2 { get; set; }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public MappingTargetType TargetType { get; set; } = MappingTargetType.Keyboard;
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public VKey KeyTarget { get; set; } = VKey.D5;
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public MouseButton MouseTarget { get; set; } = MouseButton.Left;
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public ActivatorType Activator { get; set; } = ActivatorType.SinglePress;
+
+    [JsonIgnore] public bool ToggleState { get; set; }
+
+    /// <summary>显示标签，如 "DPadUp + DPadLeft"</summary>
+    [JsonIgnore]
+    public string Label => $"{Button1} + {Button2}";
+}
+
 // ── 完整配置文件 ──────────────────────────────────────────────────
 public sealed class MappingProfile
 {
@@ -76,6 +105,7 @@ public sealed class MappingProfile
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public List<ButtonMapping> ButtonMappings { get; set; } = new();
     public List<AxisMapping>   AxisMappings   { get; set; } = new();
+    public List<ComboMapping>  ComboMappings  { get; set; } = new();
 
     /// <summary>创建适合开放世界游戏的默认配置（手柄→键鼠）</summary>
     public static MappingProfile CreateDefault()

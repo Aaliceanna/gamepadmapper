@@ -572,6 +572,157 @@
                                         Command="{Binding RefreshControllersCommand}"/>
                             </StackPanel>
                         </TabItem>
+
+                        <!-- ══ Tab 3：组合映射 ══ -->
+                        <TabItem Header="组合映射">
+                            <DockPanel Margin="0,8,0,0">
+                                <!-- 顶部：添加按钮 + 状态提示 -->
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="🎮 按下手柄按键添加组合"
+                                                FontSize="11"
+                                                Padding="10,4"
+                                                Command="{Binding Editor.StartListeningComboCommand}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Editor.IsListeningCombo}" Value="True">
+                                                            <Setter Property="IsEnabled" Value="False"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <Button Content="取消"
+                                                FontSize="11"
+                                                Margin="6,0,0,0"
+                                                Padding="10,4"
+                                                Command="{Binding Editor.CancelListeningComboCommand}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Editor.IsListeningCombo}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Editor.ComboListenStatus}"
+                                               FontSize="11"
+                                               Margin="0,4,0,0"
+                                               Foreground="{StaticResource Accent}"/>
+                                </StackPanel>
+
+                                <TextBlock DockPanel.Dock="Top"
+                                           Style="{StaticResource SectionLabel}"
+                                           Text="已配置的组合映射"
+                                           Margin="0,0,0,6"/>
+
+                                <!-- 组合映射列表 -->
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Editor.ComboMappings}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{StaticResource BgCard}"
+                                                        CornerRadius="6"
+                                                        Padding="10,6"
+                                                        Margin="0,0,0,3"
+                                                        BorderBrush="{StaticResource Border}"
+                                                        BorderThickness="1">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="110"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="70"/>
+                                                            <ColumnDefinition Width="30"/>
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <!-- 组合键标签 -->
+                                                        <Border Grid.Column="0"
+                                                                Background="{StaticResource BgHover}"
+                                                                CornerRadius="4" Padding="4,2">
+                                                            <TextBlock Text="{Binding ComboLabel}"
+                                                                       FontSize="10"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource Accent}"
+                                                                       HorizontalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                        </Border>
+
+                                                        <!-- 目标类型 -->
+                                                        <ComboBox Grid.Column="1"
+                                                                  Margin="4,0"
+                                                                  FontSize="11"
+                                                                  ItemsSource="{Binding DataContext.Editor.AllTargetTypes,
+                                                                    RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedItem="{Binding TargetType}"/>
+
+                                                        <!-- 键盘键 -->
+                                                        <ComboBox Grid.Column="2"
+                                                                  Margin="0,0,4,0"
+                                                                  FontSize="11"
+                                                                  ItemsSource="{Binding DataContext.Editor.AllKeys,
+                                                                    RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedItem="{Binding KeyTarget}">
+                                                            <ComboBox.Style>
+                                                                <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsKeyboard}" Value="False">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </ComboBox.Style>
+                                                        </ComboBox>
+                                                        <ComboBox Grid.Column="2"
+                                                                  Margin="0,0,4,0"
+                                                                  FontSize="11"
+                                                                  ItemsSource="{Binding DataContext.Editor.AllMouseBtns,
+                                                                    RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedItem="{Binding MouseTarget}">
+                                                            <ComboBox.Style>
+                                                                <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsMouseButton}" Value="False">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </ComboBox.Style>
+                                                        </ComboBox>
+
+                                                        <!-- 触发方式 -->
+                                                        <ComboBox Grid.Column="3"
+                                                                  FontSize="11"
+                                                                  ItemsSource="{Binding DataContext.Editor.AllActivators,
+                                                                    RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedItem="{Binding Activator}"/>
+
+                                                        <!-- 删除按钮 -->
+                                                        <Button Grid.Column="4"
+                                                                Content="✕"
+                                                                FontSize="12"
+                                                                Foreground="#FF6B6B"
+                                                                Background="Transparent"
+                                                                BorderThickness="0"
+                                                                VerticalAlignment="Center"
+                                                                HorizontalAlignment="Center"
+                                                                Command="{Binding DataContext.Editor.RemoveComboCommand,
+                                                                    RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                ToolTip="删除此组合"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </TabItem>
                     </TabControl>
                 </DockPanel>
             </Border>
